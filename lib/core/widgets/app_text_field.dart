@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../constants/app_colors.dart';
 import '../constants/app_radius.dart';
 import '../theme/app_text_styles.dart';
@@ -13,6 +14,13 @@ class AppTextField extends StatelessWidget {
   final TextEditingController? controller;
   final void Function(String)? onChanged;
   final bool obscureText;
+  final TextInputType? keyboardType;
+  final TextInputAction? textInputAction;
+  final Iterable<String>? autofillHints;
+  final FocusNode? focusNode;
+  final void Function(String)? onFieldSubmitted;
+  final String? helperText;
+  final List<TextInputFormatter>? inputFormatters;
 
   const AppTextField({
     super.key,
@@ -23,6 +31,13 @@ class AppTextField extends StatelessWidget {
     this.controller,
     this.onChanged,
     this.obscureText = false,
+    this.keyboardType,
+    this.textInputAction,
+    this.autofillHints,
+    this.focusNode,
+    this.onFieldSubmitted,
+    this.helperText,
+    this.inputFormatters,
   });
 
   @override
@@ -39,9 +54,17 @@ class AppTextField extends StatelessWidget {
           validator: validator,
           onChanged: onChanged,
           obscureText: obscureText,
+          keyboardType: keyboardType,
+          textInputAction: textInputAction,
+          autofillHints: autofillHints,
+          focusNode: focusNode,
+          onFieldSubmitted: onFieldSubmitted,
+          inputFormatters: inputFormatters,
           style: AppTextStyles.body,
           decoration: InputDecoration(
             hintText: hint,
+            helperText: helperText,
+            helperMaxLines: 3,
             hintStyle: AppTextStyles.body.copyWith(color: Colors.grey),
             prefixIcon: prefixIcon,
             filled: true,
