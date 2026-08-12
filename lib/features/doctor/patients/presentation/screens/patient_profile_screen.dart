@@ -1,15 +1,125 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shimmer/shimmer.dart';
+import '../../../../../core/state/patients_state.dart';
+import '../../../../../core/state/appointments_state.dart';
+import '../../../../../core/models/patient_model.dart';
+import '../../../../../core/models/appointment_model.dart';
 
 import '../../../../../core/constants/app_colors.dart';
 import '../../../../../core/theme/app_text_styles.dart';
 import '../../../../../routing/route_names.dart';
 
-class PatientProfileScreen extends StatelessWidget {
-  const PatientProfileScreen({super.key});
+class PatientProfileScreen extends StatefulWidget {
+  final String? patientId;
+
+  const PatientProfileScreen({super.key, this.patientId});
+
+  @override
+  State<PatientProfileScreen> createState() => _PatientProfileScreenState();
+}
+
+class _PatientProfileScreenState extends State<PatientProfileScreen> {
+  final _appointmentsState = AppointmentsState();
+  final _patientsState = PatientsState();
+
+  @override
+  void initState() {
+    super.initState();
+    _appointmentsState.addListener(_onStateChanged);
+    _patientsState.addListener(_onStateChanged);
+  }
+
+  @override
+  void dispose() {
+    _appointmentsState.removeListener(_onStateChanged);
+    _patientsState.removeListener(_onStateChanged);
+    super.dispose();
+  }
+
+  void _onStateChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Appointment? _currentAppointment(String pId) {
+    final now = DateTime.now();
+    try {
+      return _appointmentsState.allAppointments.firstWhere(
+        (a) => a.patientId == pId &&
+               a.date.year == now.year &&
+               a.date.month == now.month &&
+               a.date.day == now.day
+      );
+    } catch (_) {
+      return null;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    if (_patientsState.isLoading) {
+      return Scaffold(
+        backgroundColor: const Color(0xFFF2F2F2),
+        body: SafeArea(
+          child: Shimmer.fromColors(
+            baseColor: Colors.grey[300]!,
+            highlightColor: Colors.grey[100]!,
+            child: Column(
+              children: [
+                Container(height: 72, color: Colors.white),
+                const SizedBox(height: 16),
+                Container(
+                  height: 120,
+                  margin: const EdgeInsets.symmetric(horizontal: 16),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (_patientsState.hasError) {
+      return Scaffold(
+        backgroundColor: const Color(0xFFF2F2F2),
+        body: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                'Unable to load patient profile.',
+                style: AppTextStyles.subtitle.copyWith(color: const Color(0xFF6B7280)),
+              ),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.deepTeal,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                onPressed: () => _patientsState.refreshPatients(),
+                child: const Text('Try Again', style: TextStyle(fontWeight: FontWeight.w700)),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final patient = _patientsState.getPatientById(widget.patientId ?? '');
+    if (patient == null) {
+      return Scaffold(
+        backgroundColor: const Color(0xFFF2F2F2),
+        body: Center(
+          child: Text(
+            'Patient not found.',
+            style: AppTextStyles.subtitle.copyWith(color: const Color(0xFF6B7280)),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: const Color(0xFFF2F2F2),
       body: SafeArea(
@@ -93,7 +203,7 @@ class PatientProfileScreen extends StatelessWidget {
                             ),
                             child: Center(
                               child: Text(
-                                'NA',
+                                patient.initials ?? '??',
                                 style: AppTextStyles.title.copyWith(
                                   color: Colors.white,
                                   fontWeight: FontWeight.w700,
@@ -107,7 +217,7 @@ class PatientProfileScreen extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Nour Ahmed',
+                                  patient.name ?? 'Unknown',
                                   style: AppTextStyles.title.copyWith(
                                     color: const Color(0xFF1F2937),
                                     fontWeight: FontWeight.w700,
@@ -115,14 +225,14 @@ class PatientProfileScreen extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 3),
                                 Text(
-                                  '42 Year • Female',
+                                  '${patient.age ?? '-'} Year • ${patient.gender ?? 'Unknown'}',
                                   style: AppTextStyles.body.copyWith(
                                     color: const Color(0xFF5B6472),
                                   ),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  '01100230990',
+                                  patient.phone ?? 'No phone',
                                   style: AppTextStyles.caption.copyWith(
                                     color: const Color(0xFF5B6472),
                                   ),
@@ -139,7 +249,7 @@ class PatientProfileScreen extends StatelessWidget {
                         Expanded(
                           child: InfoTile(
                             label: 'Allergy',
-                            value: 'A+',
+                            value: patient.allergy ?? 'None',
                             valueColor: const Color(0xFF1D7A9B),
                             valueBg: const Color(0xFFEAF8FA),
                           ),
@@ -148,7 +258,7 @@ class PatientProfileScreen extends StatelessWidget {
                         Expanded(
                           child: InfoTile(
                             label: 'Blood Type',
-                            value: 'A+',
+                            value: patient.bloodType ?? 'Unknown',
                             valueColor: const Color(0xFF1D7A9B),
                             valueBg: const Color(0xFFEAF8FA),
                           ),
@@ -157,7 +267,7 @@ class PatientProfileScreen extends StatelessWidget {
                         Expanded(
                           child: InfoTile(
                             label: 'Visits',
-                            value: '12',
+                            value: '${patient.visitCount ?? 0}',
                             valueColor: const Color(0xFF1D7A9B),
                             valueBg: const Color(0xFFEAF8FA),
                           ),
@@ -165,30 +275,7 @@ class PatientProfileScreen extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 40),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 54,
-                      child: ElevatedButton(
-                        onPressed: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Consultation started')),
-                          );
-                        },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF0B8FA3),
-                          foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                        ),
-                        child: Text(
-                          'Start Consultation',
-                          style: AppTextStyles.title.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ),
+                    _buildActionButton(patient),
                   ],
                 ),
               ),
@@ -239,6 +326,68 @@ class PatientProfileScreen extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildActionButton(Patient patient) {
+    final appointment = _currentAppointment(patient.id);
+
+    if (appointment == null) {
+      return SizedBox(
+        width: double.infinity,
+        height: 54,
+        child: Container(
+          decoration: BoxDecoration(
+            color: const Color(0xFFE5E7EB),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            'No Appointment Today',
+            style: AppTextStyles.title.copyWith(
+              color: const Color(0xFF9CA3AF),
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      );
+    }
+
+    String ctaText = 'Start Consultation';
+    bool isCompleted = false;
+
+    if (appointment.status == 'In Consultation') {
+      ctaText = 'Complete Consultation';
+    } else if (appointment.status == 'Completed') {
+      ctaText = 'Completed';
+      isCompleted = true;
+    }
+
+    return SizedBox(
+      width: double.infinity,
+      height: 54,
+      child: ElevatedButton(
+        onPressed: isCompleted ? null : () {
+          if (appointment.status == 'Waiting') {
+            _appointmentsState.updateAppointmentStatus(appointment.id, 'In Consultation');
+          } else if (appointment.status == 'In Consultation') {
+            _appointmentsState.updateAppointmentStatus(appointment.id, 'Completed');
+          }
+        },
+        style: ElevatedButton.styleFrom(
+          backgroundColor: isCompleted ? const Color(0xFFE5E7EB) : const Color(0xFF0B8FA3),
+          foregroundColor: isCompleted ? const Color(0xFF9CA3AF) : Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+        ),
+        child: Text(
+          ctaText,
+          style: AppTextStyles.title.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
     );

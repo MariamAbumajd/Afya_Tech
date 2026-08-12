@@ -1,12 +1,63 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:shimmer/shimmer.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../../core/state/patients_state.dart';
+import '../../../../../core/models/patient_model.dart';
 
 import '../../../../../core/constants/app_colors.dart';
 import '../../../../../core/theme/app_text_styles.dart';
 import '../../../../../routing/route_names.dart';
 
-class PatientsListScreen extends StatelessWidget {
+class PatientsListScreen extends StatefulWidget {
   const PatientsListScreen({super.key});
+
+  @override
+  State<PatientsListScreen> createState() => _PatientsListScreenState();
+}
+
+class _PatientsListScreenState extends State<PatientsListScreen> {
+  final _patientsState = PatientsState();
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  Timer? _debounce;
+
+  @override
+  void initState() {
+    super.initState();
+    _patientsState.addListener(_onStateChanged);
+    _searchController.addListener(() {
+      if (_debounce?.isActive ?? false) _debounce!.cancel();
+      _debounce = Timer(const Duration(milliseconds: 500), () {
+        if (mounted) {
+          setState(() {
+            _searchQuery = _searchController.text.toLowerCase();
+          });
+        }
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _patientsState.removeListener(_onStateChanged);
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _onStateChanged() {
+    if (mounted) setState(() {});
+  }
+
+  List<Patient> get _filteredPatients {
+    if (_searchQuery.isEmpty) return _patientsState.allPatients;
+    return _patientsState.allPatients.where((p) {
+      final nameMatches = p.name?.toLowerCase().contains(_searchQuery) ?? false;
+      final idMatches = p.id.toLowerCase().contains(_searchQuery);
+      return nameMatches || idMatches;
+    }).toList();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +82,7 @@ class PatientsListScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '6 Registered Patients',
+                    '${_patientsState.allPatients.length} Registered Patients',
                     style: AppTextStyles.subtitle.copyWith(
                       color: Colors.white.withValues(alpha: 0.92),
                     ),
@@ -58,11 +109,18 @@ class PatientsListScreen extends StatelessWidget {
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: Text(
-                        'Search for a Patient..',
-                        style: AppTextStyles.body.copyWith(
-                          color: const Color(0xFF7A8A98),
+                      child: TextField(
+                        controller: _searchController,
+                        decoration: InputDecoration(
+                          hintText: 'Search for a Patient..',
+                          hintStyle: AppTextStyles.body.copyWith(
+                            color: const Color(0xFF7A8A98),
+                          ),
+                          border: InputBorder.none,
+                          isDense: true,
+                          contentPadding: EdgeInsets.zero,
                         ),
+                        style: AppTextStyles.body,
                       ),
                     ),
                   ],
@@ -84,43 +142,7 @@ class PatientsListScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 12),
                     Expanded(
-                      child: ListView(
-                        padding: EdgeInsets.zero,
-                        children: const [
-                          _PatientListItem(
-                            initials: 'NA',
-                            name: 'Nour Ahmed',
-                            meta: '42 Year • Female',
-                            id: '01100230990',
-                            visits: '12 Visits',
-                            timeLabel: 'Today',
-                          ),
-                          _PatientListItem(
-                            initials: 'FA',
-                            name: 'Fatma Ahmed',
-                            meta: '25 Year • Female',
-                            id: '01100230990',
-                            visits: '9 Visits',
-                            timeLabel: '3 Days Ago',
-                          ),
-                          _PatientListItem(
-                            initials: 'RA',
-                            name: 'Reem Ahmed',
-                            meta: '19 Year • Female',
-                            id: '01100230980',
-                            visits: '7 Visits',
-                            timeLabel: '6 Days Ago',
-                          ),
-                          _PatientListItem(
-                            initials: 'AA',
-                            name: 'Ali Ahmed',
-                            meta: '32 Year • Female',
-                            id: '01100230980',
-                            visits: '8 Visits',
-                            timeLabel: '1 Week Ago',
-                          ),
-                        ],
-                      ),
+                      child: _buildContent(),
                     ),
                   ],
                 ),
@@ -176,6 +198,79 @@ class PatientsListScreen extends StatelessWidget {
       ),
     );
   }
+
+  Widget _buildContent() {
+    if (_patientsState.isLoading) {
+      return ListView.builder(
+        padding: EdgeInsets.zero,
+        itemCount: 4,
+        itemBuilder: (context, index) {
+          return Shimmer.fromColors(
+            baseColor: Colors.grey[300]!,
+            highlightColor: Colors.grey[100]!,
+            child: Container(
+              height: 84,
+              margin: const EdgeInsets.only(bottom: 12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+              ),
+            ),
+          );
+        },
+      );
+    } else if (_patientsState.hasError) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              'Unable to load patient data.',
+              style: AppTextStyles.subtitle.copyWith(color: const Color(0xFF6B7280)),
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.deepTeal,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              onPressed: () => _patientsState.refreshPatients(),
+              child: const Text('Try Again', style: TextStyle(fontWeight: FontWeight.w700)),
+            ),
+          ],
+        ),
+      );
+    } else if (_filteredPatients.isEmpty) {
+      return Center(
+        child: Text(
+          _searchQuery.trim().isNotEmpty ? 'No patients match your search.' : 'No patients found.',
+          style: AppTextStyles.body.copyWith(color: const Color(0xFF7A8A98)),
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: () => _patientsState.refreshPatients(),
+      color: AppColors.deepTeal,
+      child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.zero,
+        itemCount: _filteredPatients.length,
+        itemBuilder: (context, index) {
+          final p = _filteredPatients[index];
+          return _PatientListItem(
+            initials: p.initials ?? '??',
+            name: p.name ?? 'Unknown',
+            meta: '${p.age ?? '-'} Year • ${p.gender ?? 'Unknown'}',
+            id: p.id,
+            visits: '${p.visitCount ?? 0} Visits',
+            timeLabel: p.lastVisitLabel ?? 'Unknown',
+          );
+        },
+      ),
+    );
+  }
 }
 
 class _PatientListItem extends StatelessWidget {
@@ -198,7 +293,7 @@ class _PatientListItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      onTap: () => context.push(RouteNames.patientProfile),
+      onTap: () => context.push(RouteNames.patientProfile, extra: id),
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.fromLTRB(14, 14, 16, 14),

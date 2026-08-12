@@ -5,8 +5,15 @@ import '../../../../../../core/theme/app_text_styles.dart';
 import '../../../../../../core/widgets/app_button.dart';
 import '../../../../../../routing/route_names.dart';
 
-class ApplicationSubmittedScreen extends StatelessWidget {
+class ApplicationSubmittedScreen extends StatefulWidget {
   const ApplicationSubmittedScreen({super.key});
+
+  @override
+  State<ApplicationSubmittedScreen> createState() => _ApplicationSubmittedScreenState();
+}
+
+class _ApplicationSubmittedScreenState extends State<ApplicationSubmittedScreen> {
+  bool _isNavigating = false;
 
   @override
   Widget build(BuildContext context) {
@@ -66,7 +73,12 @@ class ApplicationSubmittedScreen extends StatelessWidget {
                 width: double.infinity,
                 child: AppButton(
                   label: 'Back to Login',
-                  onPressed: () => context.push(RouteNames.clinicReady),
+                  onPressed: () {
+                    if (!_isNavigating) {
+                      setState(() => _isNavigating = true);
+                      context.go(RouteNames.login);
+                    }
+                  },
                 ),
               ),
               const SizedBox(height: 20),

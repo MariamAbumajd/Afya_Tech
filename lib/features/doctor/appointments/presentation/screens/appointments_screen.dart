@@ -1,12 +1,95 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shimmer/shimmer.dart';
 
 import '../../../../../core/constants/app_colors.dart';
 import '../../../../../core/theme/app_text_styles.dart';
 import '../../../../../routing/route_names.dart';
+import '../../../../../core/widgets/empty_state.dart';
 
-class AppointmentsScreen extends StatelessWidget {
+import '../../../../../core/models/appointment_model.dart';
+import '../../../../../core/state/appointments_state.dart';
+
+class AppointmentsScreen extends StatefulWidget {
   const AppointmentsScreen({super.key});
+
+  @override
+  State<AppointmentsScreen> createState() => _AppointmentsScreenState();
+}
+
+class _AppointmentsScreenState extends State<AppointmentsScreen> {
+  final AppointmentsState _appointmentsState = AppointmentsState();
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  Timer? _debounce;
+
+  @override
+  void initState() {
+    super.initState();
+    _appointmentsState.addListener(_onAppointmentsChanged);
+    _searchController.addListener(_onSearchChanged);
+  }
+
+  void _onSearchChanged() {
+    if (_debounce?.isActive ?? false) _debounce!.cancel();
+    _debounce = Timer(const Duration(milliseconds: 500), () {
+      if (mounted && _searchQuery != _searchController.text) {
+        setState(() {
+          _searchQuery = _searchController.text;
+        });
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _searchController.dispose();
+    _appointmentsState.removeListener(_onAppointmentsChanged);
+    super.dispose();
+  }
+
+  void _onAppointmentsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  bool _matchesSearch(Appointment a) {
+    if (_searchQuery.trim().isEmpty) return true;
+    final q = _searchQuery.toLowerCase();
+    return a.patientName.toLowerCase().contains(q) ||
+           a.queueNumber.toLowerCase().contains(q);
+  }
+
+  List<Appointment> get _todayAppointments {
+    final now = DateTime.now();
+    return _appointmentsState.allAppointments.where((a) =>
+        a.date.year == now.year &&
+        a.date.month == now.month &&
+        a.date.day == now.day &&
+        _matchesSearch(a)).toList();
+  }
+
+  List<Appointment> get _tomorrowAppointments {
+    final tomorrow = DateTime.now().add(const Duration(days: 1));
+    return _appointmentsState.allAppointments.where((a) =>
+        a.date.year == tomorrow.year &&
+        a.date.month == tomorrow.month &&
+        a.date.day == tomorrow.day &&
+        _matchesSearch(a)).toList();
+  }
+
+  List<Appointment> get _weekAppointments {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final nextWeek = today.add(const Duration(days: 6));
+    return _appointmentsState.allAppointments.where((a) {
+      final aDate = DateTime(a.date.year, a.date.month, a.date.day);
+      final inRange = (aDate.isAtSameMomentAs(today) || aDate.isAfter(today)) &&
+                      (aDate.isAtSameMomentAs(nextWeek) || aDate.isBefore(nextWeek));
+      return inRange && _matchesSearch(a);
+    }).toList();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -69,124 +152,16 @@ class AppointmentsScreen extends StatelessWidget {
                 child: TabBarView(
                   children: [
                     _appointmentsTab(
-                      items: const [
-                        _AppointmentItem(
-                          initials: 'NA',
-                          name: 'Nour Ahmed',
-                          subtitle: 'Consultation • 8:45 AM',
-                          queue: '01',
-                          status: 'Completed',
-                          statusColor: Color(0xFF3BA87A),
-                          statusBg: Color(0xFFE0F8EC),
-                          secondaryBadge: 'Paid',
-                          secondaryBadgeColor: Color(0xFF8AD9A5),
-                          secondaryBadgeBg: Color(0xFFE9F8ED),
-                        ),
-                        _AppointmentItem(
-                          initials: 'FA',
-                          name: 'Fatma Ahmed',
-                          subtitle: 'Follow-up • 9:00 AM',
-                          queue: '02',
-                          status: 'In Consultation',
-                          statusColor: Color(0xFF1B7AC6),
-                          statusBg: Color(0xFFDAF0FF),
-                          secondaryBadge: 'Paid',
-                          secondaryBadgeColor: Color(0xFF8AD9A5),
-                          secondaryBadgeBg: Color(0xFFE9F8ED),
-                        ),
-                        _AppointmentItem(
-                          initials: 'RA',
-                          name: 'Reem Ahmed',
-                          subtitle: 'Follow-up • 9:45 AM',
-                          queue: '03',
-                          status: 'Waiting',
-                          statusColor: Color(0xFFE29B4F),
-                          statusBg: Color(0xFFF7E3D1),
-                          secondaryBadge: 'Paid',
-                          secondaryBadgeColor: Color(0xFF8AD9A5),
-                          secondaryBadgeBg: Color(0xFFE9F8ED),
-                        ),
-                      ],
+                      items: _todayAppointments,
+                      emptyMessage: 'No appointments today.',
                     ),
                     _appointmentsTab(
-                      items: const [
-                        _AppointmentItem(
-                          initials: 'RA',
-                          name: 'Reem Ahmed',
-                          subtitle: 'Follow-up • 9:45 AM',
-                          queue: '01',
-                          status: 'Waiting',
-                          statusColor: Color(0xFFE29B4F),
-                          statusBg: Color(0xFFF7E3D1),
-                          secondaryBadge: 'Unpaid',
-                          secondaryBadgeColor: Color(0xFFE17C7C),
-                          secondaryBadgeBg: Color(0xFFFCE7E7),
-                        ),
-                        _AppointmentItem(
-                          initials: 'AA',
-                          name: 'Ali Ahmed',
-                          subtitle: 'Follow-up • 10:00 AM',
-                          queue: '02',
-                          status: 'Waiting',
-                          statusColor: Color(0xFFE29B4F),
-                          statusBg: Color(0xFFF7E3D1),
-                          secondaryBadge: 'Paid',
-                          secondaryBadgeColor: Color(0xFF8AD9A5),
-                          secondaryBadgeBg: Color(0xFFE9F8ED),
-                        ),
-                      ],
+                      items: _tomorrowAppointments,
+                      emptyMessage: 'No appointments tomorrow.',
                     ),
                     _appointmentsTab(
-                      items: const [
-                        _AppointmentItem(
-                          initials: 'NA',
-                          name: 'Nour Ahmed',
-                          subtitle: 'Consultation • 8:45 AM',
-                          queue: '01',
-                          status: 'Completed',
-                          statusColor: Color(0xFF3BA87A),
-                          statusBg: Color(0xFFE0F8EC),
-                          secondaryBadge: 'Paid',
-                          secondaryBadgeColor: Color(0xFF8AD9A5),
-                          secondaryBadgeBg: Color(0xFFE9F8ED),
-                        ),
-                        _AppointmentItem(
-                          initials: 'FA',
-                          name: 'Fatma Ahmed',
-                          subtitle: 'Follow-up • 9:00 AM',
-                          queue: '02',
-                          status: 'In Consultation',
-                          statusColor: Color(0xFF1B7AC6),
-                          statusBg: Color(0xFFDAF0FF),
-                          secondaryBadge: 'Paid',
-                          secondaryBadgeColor: Color(0xFF8AD9A5),
-                          secondaryBadgeBg: Color(0xFFE9F8ED),
-                        ),
-                        _AppointmentItem(
-                          initials: 'RA',
-                          name: 'Reem Ahmed',
-                          subtitle: 'Follow-up • 9:45 AM',
-                          queue: '03',
-                          status: 'Waiting',
-                          statusColor: Color(0xFFE29B4F),
-                          statusBg: Color(0xFFF7E3D1),
-                          secondaryBadge: 'Paid',
-                          secondaryBadgeColor: Color(0xFF8AD9A5),
-                          secondaryBadgeBg: Color(0xFFE9F8ED),
-                        ),
-                        _AppointmentItem(
-                          initials: 'AA',
-                          name: 'Ali Ahmed',
-                          subtitle: 'Follow-up • 10:00 AM',
-                          queue: '04',
-                          status: 'Waiting',
-                          statusColor: Color(0xFFE29B4F),
-                          statusBg: Color(0xFFF7E3D1),
-                          secondaryBadge: 'Paid',
-                          secondaryBadgeColor: Color(0xFF8AD9A5),
-                          secondaryBadgeBg: Color(0xFFE9F8ED),
-                        ),
-                      ],
+                      items: _weekAppointments,
+                      emptyMessage: 'No appointments this week.',
                     ),
                   ],
                 ),
@@ -199,7 +174,71 @@ class AppointmentsScreen extends StatelessWidget {
     );
   }
 
-  Widget _appointmentsTab({required List<_AppointmentItem> items}) {
+  Widget _appointmentsTab({required List<Appointment> items, required String emptyMessage}) {
+    Widget content;
+    if (_appointmentsState.isLoading) {
+      content = ListView.separated(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        itemCount: 4,
+        separatorBuilder: (_, _) => const SizedBox(height: 10),
+        itemBuilder: (context, index) {
+          return Shimmer.fromColors(
+            baseColor: Colors.grey[300]!,
+            highlightColor: Colors.grey[100]!,
+            child: Container(
+              height: 110,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+              ),
+            ),
+          );
+        },
+      );
+    } else if (_appointmentsState.hasError) {
+      content = Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              'Unable to load appointments.',
+              style: AppTextStyles.subtitle.copyWith(color: const Color(0xFF6B7280)),
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.deepTeal,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              onPressed: () => _appointmentsState.refreshAppointments(),
+              child: const Text('Try Again', style: TextStyle(fontWeight: FontWeight.w700)),
+            ),
+          ],
+        ),
+      );
+    } else if (items.isEmpty) {
+      content = EmptyState(
+        message: _searchQuery.trim().isNotEmpty ? 'No appointments found.' : emptyMessage,
+        icon: const Icon(Icons.calendar_today, size: 48, color: Color(0xFF7A8A98)),
+      );
+    } else {
+      content = RefreshIndicator(
+        onRefresh: () => _appointmentsState.refreshAppointments(),
+        color: AppColors.deepTeal,
+        child: ListView.separated(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          itemCount: items.length,
+          separatorBuilder: (_, _) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final item = items[index];
+            return _appointmentCard(item);
+          },
+        ),
+      );
+    }
+
     return Column(
       children: [
         Padding(
@@ -223,33 +262,46 @@ class AppointmentsScreen extends StatelessWidget {
                 const Icon(Icons.search, color: Color(0xFF7A8A98), size: 24),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(
-                    'Search for a Patient...',
-                    style: AppTextStyles.body.copyWith(
-                      color: const Color(0xFF7A8A98),
+                  child: TextField(
+                    controller: _searchController,
+                    decoration: InputDecoration(
+                      hintText: 'Search for a Patient...',
+                      hintStyle: AppTextStyles.body.copyWith(
+                        color: const Color(0xFF7A8A98),
+                      ),
+                      border: InputBorder.none,
+                      isDense: true,
+                      contentPadding: EdgeInsets.zero,
                     ),
+                    style: AppTextStyles.body,
                   ),
                 ),
               ],
             ),
           ),
         ),
-        Expanded(
-          child: ListView.separated(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            itemCount: items.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 10),
-            itemBuilder: (context, index) {
-              final item = items[index];
-              return _appointmentCard(item);
-            },
-          ),
-        ),
+        Expanded(child: content),
       ],
     );
   }
 
-  Widget _appointmentCard(_AppointmentItem item) {
+  Widget _appointmentCard(Appointment item) {
+    Color statusColor;
+    Color statusBg;
+    if (item.status == 'Waiting') {
+      statusColor = const Color(0xFFE29B4F);
+      statusBg = const Color(0xFFF7E3D1);
+    } else if (item.status == 'In Consultation') {
+      statusColor = const Color(0xFF1B7AC6);
+      statusBg = const Color(0xFFDAF0FF);
+    } else { // Completed
+      statusColor = const Color(0xFF3BA87A);
+      statusBg = const Color(0xFFE0F8EC);
+    }
+
+    final isPaid = item.paymentStatus == 'Paid';
+    final secondaryBadgeColor = isPaid ? const Color(0xFF8AD9A5) : const Color(0xFFE17C7C);
+    final secondaryBadgeBg = isPaid ? const Color(0xFFE9F8ED) : const Color(0xFFFCE7E7);
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
       decoration: BoxDecoration(
@@ -275,7 +327,7 @@ class AppointmentsScreen extends StatelessWidget {
             ),
             child: Center(
               child: Text(
-                item.initials,
+                item.patientInitials,
                 style: AppTextStyles.title.copyWith(
                   color: Colors.white,
                   fontWeight: FontWeight.w700,
@@ -289,7 +341,7 @@ class AppointmentsScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  item.name,
+                  item.patientName,
                   style: AppTextStyles.title.copyWith(
                     color: const Color(0xFF1F2937),
                     fontWeight: FontWeight.w700,
@@ -297,7 +349,7 @@ class AppointmentsScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  item.subtitle,
+                  '${item.type} • ${item.time}',
                   style: AppTextStyles.body.copyWith(
                     color: const Color(0xFF6B7280),
                   ),
@@ -313,13 +365,13 @@ class AppointmentsScreen extends StatelessWidget {
                         vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color: item.statusBg,
+                        color: statusBg,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
                         item.status,
                         style: AppTextStyles.body.copyWith(
-                          color: item.statusColor,
+                          color: statusColor,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -330,13 +382,13 @@ class AppointmentsScreen extends StatelessWidget {
                         vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color: item.secondaryBadgeBg,
+                        color: secondaryBadgeBg,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
-                        item.secondaryBadge,
+                        item.paymentStatus,
                         style: AppTextStyles.body.copyWith(
-                          color: item.secondaryBadgeColor,
+                          color: secondaryBadgeColor,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -359,7 +411,7 @@ class AppointmentsScreen extends StatelessWidget {
                 ),
                 child: Center(
                   child: Text(
-                    item.queue,
+                    item.queueNumber,
                     style: AppTextStyles.title.copyWith(
                       color: AppColors.deepTeal,
                       fontWeight: FontWeight.w700,
@@ -471,32 +523,6 @@ class AppointmentsScreen extends StatelessWidget {
       ),
     );
   }
-}
-
-class _AppointmentItem {
-  final String initials;
-  final String name;
-  final String subtitle;
-  final String queue;
-  final String status;
-  final Color statusColor;
-  final Color statusBg;
-  final String secondaryBadge;
-  final Color secondaryBadgeColor;
-  final Color secondaryBadgeBg;
-
-  const _AppointmentItem({
-    required this.initials,
-    required this.name,
-    required this.subtitle,
-    required this.queue,
-    required this.status,
-    required this.statusColor,
-    required this.statusBg,
-    required this.secondaryBadge,
-    required this.secondaryBadgeColor,
-    required this.secondaryBadgeBg,
-  });
 }
 
 class _BottomNavItem {

@@ -5,8 +5,106 @@ import '../../../../../core/constants/app_colors.dart';
 import '../../../../../core/theme/app_text_styles.dart';
 import '../../../../../routing/route_names.dart';
 
-class HomeScreen extends StatelessWidget {
+import '../../../../../core/models/appointment_model.dart';
+import '../../../../../core/state/appointments_state.dart';
+
+class DoctorProfile {
+  final String name;
+  final String clinicName;
+  final String city;
+
+  DoctorProfile({
+    required this.name,
+    required this.clinicName,
+    required this.city,
+  });
+}
+
+enum DashboardStateStatus { initial, loading, loaded, error }
+
+class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  DashboardStateStatus _status = DashboardStateStatus.initial;
+  DoctorProfile? _profile;
+  final AppointmentsState _appointmentsState = AppointmentsState();
+  bool _isNavigating = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _appointmentsState.addListener(_onAppointmentsChanged);
+    _loadDashboardData();
+  }
+
+  @override
+  void dispose() {
+    _appointmentsState.removeListener(_onAppointmentsChanged);
+    super.dispose();
+  }
+
+  void _onAppointmentsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  List<Appointment> get _appointments {
+    final now = DateTime.now();
+    return _appointmentsState.allAppointments.where((a) =>
+        a.date.year == now.year &&
+        a.date.month == now.month &&
+        a.date.day == now.day).toList();
+  }
+
+  Future<void> _loadDashboardData({bool isRefresh = false}) async {
+    if (!isRefresh && _status != DashboardStateStatus.loaded) {
+      setState(() {
+        _status = DashboardStateStatus.loading;
+      });
+    }
+
+    try {
+      // Simulate network request
+      await Future.delayed(const Duration(seconds: 2));
+
+      // Development / Sample Data
+      _profile = DoctorProfile(
+        name: 'Dr. Ahmed Ali',
+        clinicName: "Dr. Ahmed's Clinic",
+        city: 'Nasr City',
+      );
+
+      if (mounted) {
+        setState(() {
+          _status = DashboardStateStatus.loaded;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _status = DashboardStateStatus.error;
+        });
+      }
+    }
+  }
+
+  int get _waitingCount => _appointments.where((a) => a.status == 'Waiting').length;
+  int get _inConsultationCount => _appointments.where((a) => a.status == 'In Consultation').length;
+  int get _completedCount => _appointments.where((a) => a.status == 'Completed').length;
+
+  void _safeNavigate(String? route) {
+    if (route == null) return;
+    if (!_isNavigating) {
+      setState(() => _isNavigating = true);
+      context.push(route).then((_) {
+        if (mounted) setState(() => _isNavigating = false);
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -19,157 +117,302 @@ class HomeScreen extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
               color: const Color(0xFF67C7CF),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Row(
-                        children: [
-                          ClipOval(
-                            child: Image.asset(
-                              'assets/ui/logo.png',
+              child: _status == DashboardStateStatus.loaded && _profile != null
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Row(
+                              children: [
+                                ClipOval(
+                                  child: Image.asset(
+                                    'assets/ui/logo.png',
+                                    width: 42,
+                                    height: 42,
+                                    fit: BoxFit.cover,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Welcome back ,',
+                                      style: AppTextStyles.body.copyWith(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    Text(
+                                      _profile!.name,
+                                      style: AppTextStyles.title.copyWith(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                            const Spacer(),
+                            Container(
                               width: 42,
                               height: 42,
-                              fit: BoxFit.cover,
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.22),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.notifications_none_rounded,
+                                color: Colors.white,
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 10),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Welcome back ,',
-                                style: AppTextStyles.body.copyWith(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              Text(
-                                'Dr. Ahmed Ali',
-                                style: AppTextStyles.title.copyWith(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                      const Spacer(),
-                      Container(
-                        width: 42,
-                        height: 42,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.22),
-                          shape: BoxShape.circle,
+                          ],
                         ),
-                        child: const Icon(
-                          Icons.notifications_none_rounded,
-                          color: Colors.white,
+                        const SizedBox(height: 12),
+                        Text(
+                          '${_profile!.clinicName} - ${_profile!.city}',
+                          style: AppTextStyles.body.copyWith(
+                            color: Colors.white.withValues(alpha: 0.95),
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Dr. Ahmed\'s Clinic - Nasr City',
-                    style: AppTextStyles.body.copyWith(
-                      color: Colors.white.withValues(alpha: 0.95),
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
+                      ],
+                    )
+                  : _buildHeaderPlaceholder(),
             ),
             Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _twoColumnStats(),
-                    const SizedBox(height: 18),
-                    _sectionTitle('Completed Visits'),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _quickActionCard(
-                            'Queue',
-                            Icons.groups_rounded,
-                            true,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _quickActionCard(
-                            'Patients',
-                            Icons.person_outline_rounded,
-                            false,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _quickActionCard(
-                            'Reports',
-                            Icons.bar_chart_rounded,
-                            false,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 22),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          'Today\'s Appointments',
-                          style: AppTextStyles.title.copyWith(
-                            color: const Color(0xFF1F2937),
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        Text(
-                          'View All',
-                          style: AppTextStyles.body.copyWith(
-                            color: AppColors.deepTeal,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    _appointmentCard(
-                      initials: 'FA',
-                      name: 'Fatma Ahmed',
-                      type: 'Follow Up',
-                      queue: '02',
-                      status: 'In Consultation',
-                      statusColor: AppColors.deepTeal,
-                      time: '09:00 PM',
-                      timeLabel: 'Time',
-                      cta: 'Start Consultation',
-                    ),
-                    const SizedBox(height: 16),
-                    _appointmentCard(
-                      initials: 'RA',
-                      name: 'Reem Ahmed',
-                      type: 'Follow Up',
-                      queue: '03',
-                      status: 'Waiting',
-                      statusColor: const Color(0xFFF3B277),
-                      time: '09:45 PM',
-                      timeLabel: 'Time',
-                      cta: 'Start Consultation',
-                    ),
-                  ],
-                ),
+              child: RefreshIndicator(
+                onRefresh: () => _loadDashboardData(isRefresh: true),
+                color: AppColors.deepTeal,
+                child: _buildBody(),
               ),
             ),
             _bottomNav(context),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildHeaderPlaceholder() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Row(
+              children: [
+                const PulsePlaceholder(width: 42, height: 42, borderRadius: 21, color: Colors.white24),
+                const SizedBox(width: 10),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: const [
+                    PulsePlaceholder(width: 100, height: 14, color: Colors.white24),
+                    SizedBox(height: 6),
+                    PulsePlaceholder(width: 140, height: 20, color: Colors.white24),
+                  ],
+                ),
+              ],
+            ),
+            const Spacer(),
+            const PulsePlaceholder(width: 42, height: 42, borderRadius: 21, color: Colors.white24),
+          ],
+        ),
+        const SizedBox(height: 12),
+        const PulsePlaceholder(width: 200, height: 16, color: Colors.white24),
+      ],
+    );
+  }
+
+  Widget _buildBody() {
+    if (_status == DashboardStateStatus.loading || _status == DashboardStateStatus.initial) {
+      return SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+             GridView.count(
+               shrinkWrap: true,
+               physics: const NeverScrollableScrollPhysics(),
+               crossAxisCount: 2,
+               mainAxisSpacing: 10,
+               crossAxisSpacing: 10,
+               childAspectRatio: 1.34,
+               children: List.generate(4, (index) => const PulsePlaceholder(width: double.infinity, height: double.infinity, borderRadius: 18, color: Colors.black12)),
+             ),
+             const SizedBox(height: 18),
+             const PulsePlaceholder(width: 150, height: 24, color: Colors.black12),
+             const SizedBox(height: 12),
+             Row(
+               children: const [
+                 Expanded(child: PulsePlaceholder(width: double.infinity, height: 104, borderRadius: 18, color: Colors.black12)),
+                 SizedBox(width: 12),
+                 Expanded(child: PulsePlaceholder(width: double.infinity, height: 104, borderRadius: 18, color: Colors.black12)),
+                 SizedBox(width: 12),
+                 Expanded(child: PulsePlaceholder(width: double.infinity, height: 104, borderRadius: 18, color: Colors.black12)),
+               ],
+             ),
+             const SizedBox(height: 22),
+             Row(
+               mainAxisAlignment: MainAxisAlignment.spaceBetween,
+               children: const [
+                 PulsePlaceholder(width: 200, height: 24, color: Colors.black12),
+                 PulsePlaceholder(width: 60, height: 20, color: Colors.black12),
+               ],
+             ),
+             const SizedBox(height: 14),
+             const PulsePlaceholder(width: double.infinity, height: 160, borderRadius: 18, color: Colors.black12),
+             const SizedBox(height: 16),
+             const PulsePlaceholder(width: double.infinity, height: 160, borderRadius: 18, color: Colors.black12),
+          ],
+        ),
+      );
+    }
+
+    if (_status == DashboardStateStatus.error) {
+      return CustomScrollView(
+        slivers: [
+          SliverFillRemaining(
+            child: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Text(
+                    'Unable to load dashboard data.',
+                    style: TextStyle(color: Colors.red),
+                  ),
+                  const SizedBox(height: 12),
+                  ElevatedButton(
+                    onPressed: () => _loadDashboardData(),
+                    child: const Text('Try Again'),
+                  )
+                ],
+              ),
+            ),
+          )
+        ],
+      );
+    }
+
+    return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _twoColumnStats(),
+          const SizedBox(height: 18),
+          _sectionTitle('Completed Visits'),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _quickActionCard(
+                  'Queue',
+                  Icons.groups_rounded,
+                  true,
+                  onTap: () => _safeNavigate(null), // No route yet
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _quickActionCard(
+                  'Patients',
+                  Icons.person_outline_rounded,
+                  false,
+                  onTap: () => _safeNavigate(RouteNames.patientsList),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _quickActionCard(
+                  'Reports',
+                  Icons.bar_chart_rounded,
+                  false,
+                  onTap: () => _safeNavigate(RouteNames.reports),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 22),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Today\'s Appointments',
+                style: AppTextStyles.title.copyWith(
+                  color: const Color(0xFF1F2937),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              GestureDetector(
+                onTap: () => _safeNavigate(RouteNames.appointments),
+                behavior: HitTestBehavior.opaque,
+                child: Text(
+                  'View All',
+                  style: AppTextStyles.body.copyWith(
+                    color: AppColors.deepTeal,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          if (_appointments.isEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: const Text(
+                'No appointments for today.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Color(0xFF6B7280)),
+              ),
+            )
+          else
+            ..._appointments.map((appointment) {
+              String ctaText = 'Start Consultation';
+              if (appointment.status == 'In Consultation') {
+                ctaText = 'Complete Consultation';
+              } else if (appointment.status == 'Completed') {
+                ctaText = 'Completed';
+              }
+
+              final currentStatusAtRender = appointment.status;
+
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: _appointmentCard(
+                  initials: appointment.patientInitials,
+                  name: appointment.patientName,
+                  type: appointment.type,
+                  queue: appointment.queueNumber,
+                  status: appointment.status,
+                  statusColor: appointment.status == 'Waiting'
+                      ? const Color(0xFFF3B277)
+                      : (appointment.status == 'Completed' ? const Color(0xFF2EB470) : AppColors.deepTeal),
+                  time: appointment.time,
+                  timeLabel: 'Time',
+                  cta: ctaText,
+                  isCompleted: appointment.status == 'Completed',
+                  onCtaPressed: () {
+                    if (currentStatusAtRender == 'Waiting' && appointment.status == 'Waiting') {
+                      _appointmentsState.updateAppointmentStatus(appointment.id, 'In Consultation');
+                    } else if (currentStatusAtRender == 'In Consultation' && appointment.status == 'In Consultation') {
+                      _appointmentsState.updateAppointmentStatus(appointment.id, 'Completed');
+                    }
+                  },
+                ),
+              );
+            }),
+        ],
       ),
     );
   }
@@ -184,30 +427,30 @@ class HomeScreen extends StatelessWidget {
       childAspectRatio: 1.34,
       children: [
         _statCard(
-          count: '6',
+          count: '${_appointments.length}',
           label: 'Today\'s Appointments',
           icon: Icons.calendar_today_rounded,
           iconBackground: const Color(0xFFD8F1FA),
           iconColor: AppColors.deepTeal,
         ),
         _statCard(
-          count: '4',
+          count: '$_waitingCount',
           label: 'Waiting',
           icon: Icons.hourglass_top_rounded,
           iconBackground: const Color(0xFFF5E6E1),
           iconColor: const Color(0xFFB68150),
         ),
         _statCard(
-          count: '1',
+          count: '$_completedCount',
           label: 'Completed Visits',
           icon: Icons.check_rounded,
           iconBackground: const Color(0xFFDFF5E3),
           iconColor: const Color(0xFF2EB470),
         ),
         _statCard(
-          count: '6',
-          label: 'Today\'s Revenue',
-          icon: Icons.account_balance_wallet_rounded,
+          count: '$_inConsultationCount',
+          label: 'In Consultation',
+          icon: Icons.medical_services_rounded,
           iconBackground: const Color(0xFFFDE5E3),
           iconColor: const Color(0xFFEA6B58),
         ),
@@ -285,40 +528,44 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _quickActionCard(String label, IconData icon, bool active) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 14),
-      height: 104,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x14000000),
-            blurRadius: 7,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            icon,
-            size: 30,
-            color: active ? AppColors.deepTeal : const Color(0xFF7A8A98),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTextStyles.body.copyWith(
-              color: active ? AppColors.deepTeal : const Color(0xFF5B6570),
-              fontWeight: FontWeight.w700,
+  Widget _quickActionCard(String label, IconData icon, bool active, {VoidCallback? onTap}) {
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        height: 104,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x14000000),
+              blurRadius: 7,
+              offset: Offset(0, 2),
             ),
-          ),
-        ],
+          ],
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 30,
+              color: active ? AppColors.deepTeal : const Color(0xFF7A8A98),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: AppTextStyles.body.copyWith(
+                color: active ? AppColors.deepTeal : const Color(0xFF5B6570),
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -333,6 +580,8 @@ class HomeScreen extends StatelessWidget {
     required String time,
     required String timeLabel,
     required String cta,
+    required bool isCompleted,
+    required VoidCallback onCtaPressed,
   }) {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -453,19 +702,23 @@ class HomeScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            decoration: BoxDecoration(
-              color: const Color(0xFF2BAFC7),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              cta,
-              style: AppTextStyles.title.copyWith(
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
+          GestureDetector(
+            onTap: isCompleted ? null : onCtaPressed,
+            behavior: HitTestBehavior.opaque,
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              decoration: BoxDecoration(
+                color: isCompleted ? const Color(0xFFE5E7EB) : const Color(0xFF2BAFC7),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                cta,
+                style: AppTextStyles.title.copyWith(
+                  color: isCompleted ? const Color(0xFF9CA3AF) : Colors.white,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ),
@@ -579,4 +832,58 @@ class _BottomNavItem {
     required this.active,
     required this.route,
   });
+}
+
+class PulsePlaceholder extends StatefulWidget {
+  final double width;
+  final double height;
+  final double borderRadius;
+  final Color color;
+
+  const PulsePlaceholder({
+    super.key,
+    required this.width,
+    required this.height,
+    this.borderRadius = 8,
+    required this.color,
+  });
+
+  @override
+  State<PulsePlaceholder> createState() => _PulsePlaceholderState();
+}
+
+class _PulsePlaceholderState extends State<PulsePlaceholder> with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+  late Animation<double> _animation;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      duration: const Duration(milliseconds: 1000),
+      vsync: this,
+    )..repeat(reverse: true);
+    _animation = Tween<double>(begin: 0.3, end: 0.7).animate(_controller);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _animation,
+      child: Container(
+        width: widget.width,
+        height: widget.height,
+        decoration: BoxDecoration(
+          color: widget.color,
+          borderRadius: BorderRadius.circular(widget.borderRadius),
+        ),
+      ),
+    );
+  }
 }

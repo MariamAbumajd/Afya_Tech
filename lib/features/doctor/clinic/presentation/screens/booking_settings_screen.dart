@@ -13,16 +13,56 @@ class BookingSettingsScreen extends StatefulWidget {
 }
 
 class _BookingSettingsScreenState extends State<BookingSettingsScreen> {
+  final _formKey = GlobalKey<FormState>();
+  bool _hasAttemptedSubmit = false;
+  bool _isLoading = false;
+
+  String? _consultationDuration;
+  bool _cashPayment = false;
+  bool _electronicPayment = false;
+
   bool _virtualQueue = true;
   bool _priorityQueue = false;
+
+  final List<String> _durations = [
+    '5 min',
+    '10 min',
+    '15 min',
+    '20 min',
+    '25 min',
+    '30 min',
+    '35 min',
+    '40 min',
+    '45 min',
+    '50 min',
+    '55 min',
+    '60 min',
+    '75 min',
+    '90 min',
+    '105 min',
+    '120 min',
+  ];
+
+  bool _isFormValid() {
+    return _consultationDuration != null &&
+        _durations.contains(_consultationDuration) &&
+        (_cashPayment || _electronicPayment);
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF3F4F6),
       body: SafeArea(
-        child: Column(
-          children: [
+        child: AbsorbPointer(
+          absorbing: _isLoading,
+          child: Form(
+            key: _formKey,
+            autovalidateMode: _hasAttemptedSubmit
+                ? AutovalidateMode.onUserInteraction
+                : AutovalidateMode.disabled,
+          child: Column(
+            children: [
             Container(
               width: double.infinity,
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
@@ -92,32 +132,72 @@ class _BookingSettingsScreenState extends State<BookingSettingsScreen> {
                             ),
                           ),
                           const SizedBox(height: 12),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 14,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: const Color(0xFF9AD0DB),
-                                width: 1.5,
+                          Semantics(
+                            label: 'Consultation Duration',
+                            child: DropdownButtonFormField<String>(
+                              initialValue: _consultationDuration,
+                              isExpanded: true,
+                              icon: const Icon(
+                                Icons.keyboard_arrow_down_rounded,
+                                color: AppColors.deepTeal,
                               ),
-                            ),
-                            child: Row(
-                              children: [
-                                const Expanded(
-                                  child: Text(
-                                    'Choose...',
-                                    style: TextStyle(color: Color(0xFF9AA0A8)),
+                              hint: const Text(
+                                'Choose...',
+                                style: TextStyle(color: Color(0xFF9AA0A8)),
+                              ),
+                              decoration: InputDecoration(
+                                filled: true,
+                                fillColor: Colors.white,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 14,
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  borderSide: const BorderSide(
+                                    color: Color(0xFF9AD0DB),
+                                    width: 1.5,
                                   ),
                                 ),
-                                Icon(
-                                  Icons.keyboard_arrow_down_rounded,
-                                  color: AppColors.deepTeal,
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  borderSide: const BorderSide(
+                                    color: Color(0xFF9AD0DB),
+                                    width: 1.5,
+                                  ),
                                 ),
-                              ],
+                                errorBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  borderSide: BorderSide(
+                                    color: Colors.red.shade700,
+                                    width: 1.5,
+                                  ),
+                                ),
+                                focusedErrorBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  borderSide: BorderSide(
+                                    color: Colors.red.shade700,
+                                    width: 1.5,
+                                  ),
+                                ),
+                              ),
+                              items: _durations
+                                  .map((d) => DropdownMenuItem(
+                                        value: d,
+                                        child: Text(d),
+                                      ))
+                                  .toList(),
+                              onChanged: (val) {
+                                setState(() {
+                                  _consultationDuration = val;
+                                });
+                              },
+                              validator: (val) {
+                                if (val == null || val.isEmpty || !_durations.contains(val)) {
+                                  return 'Please select a consultation duration.';
+                                }
+                                return null;
+                              },
                             ),
                           ),
                         ],
@@ -136,37 +216,79 @@ class _BookingSettingsScreenState extends State<BookingSettingsScreen> {
                             ),
                           ),
                           const SizedBox(height: 14),
-                          Row(
-                            children: [
-                              Checkbox(
-                                value: true,
-                                side: const BorderSide(
-                                  color: AppColors.deepTeal,
-                                ),
-                                onChanged: (_) {},
-                                activeColor: AppColors.deepTeal,
-                              ),
-                              const Text(
-                                'Cash',
-                                style: TextStyle(fontSize: 16),
-                              ),
-                            ],
-                          ),
-                          Row(
-                            children: [
-                              Checkbox(
-                                value: false,
-                                side: const BorderSide(
-                                  color: AppColors.deepTeal,
-                                ),
-                                onChanged: (_) {},
-                                activeColor: AppColors.deepTeal,
-                              ),
-                              const Text(
-                                'Electronic Payment',
-                                style: TextStyle(fontSize: 16),
-                              ),
-                            ],
+                          FormField<bool>(
+                            validator: (_) {
+                              if (!_cashPayment && !_electronicPayment) {
+                                return 'Please select at least one payment method.';
+                              }
+                              return null;
+                            },
+                            builder: (state) {
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Semantics(
+                                        label: 'Cash Payment',
+                                        child: Checkbox(
+                                          value: _cashPayment,
+                                          side: const BorderSide(
+                                            color: AppColors.deepTeal,
+                                          ),
+                                          onChanged: (val) {
+                                            setState(() {
+                                              _cashPayment = val ?? false;
+                                            });
+                                            state.didChange(val);
+                                          },
+                                          activeColor: AppColors.deepTeal,
+                                        ),
+                                      ),
+                                      const Text(
+                                        'Cash',
+                                        style: TextStyle(fontSize: 16),
+                                      ),
+                                    ],
+                                  ),
+                                  Row(
+                                    children: [
+                                      Semantics(
+                                        label: 'Electronic Payment',
+                                        child: Checkbox(
+                                          value: _electronicPayment,
+                                          side: const BorderSide(
+                                            color: AppColors.deepTeal,
+                                          ),
+                                          onChanged: (val) {
+                                            setState(() {
+                                              _electronicPayment = val ?? false;
+                                            });
+                                            state.didChange(val);
+                                          },
+                                          activeColor: AppColors.deepTeal,
+                                        ),
+                                      ),
+                                      const Text(
+                                        'Electronic Payment',
+                                        style: TextStyle(fontSize: 16),
+                                      ),
+                                    ],
+                                  ),
+                                  if (state.hasError)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 8, left: 12),
+                                      child: Text(
+                                        state.errorText!,
+                                        style: TextStyle(
+                                          color: Colors.red.shade700,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              );
+                            },
                           ),
                         ],
                       ),
@@ -206,11 +328,14 @@ class _BookingSettingsScreenState extends State<BookingSettingsScreen> {
                                   ],
                                 ),
                               ),
-                              Switch(
-                                value: _virtualQueue,
-                                activeThumbColor: AppColors.deepTeal,
-                                onChanged: (value) =>
-                                    setState(() => _virtualQueue = value),
+                              Semantics(
+                                label: 'Enable Virtual Queue',
+                                child: Switch(
+                                  value: _virtualQueue,
+                                  activeThumbColor: AppColors.deepTeal,
+                                  onChanged: (value) =>
+                                      setState(() => _virtualQueue = value),
+                                ),
                               ),
                             ],
                           ),
@@ -237,11 +362,14 @@ class _BookingSettingsScreenState extends State<BookingSettingsScreen> {
                                   ],
                                 ),
                               ),
-                              Switch(
-                                value: _priorityQueue,
-                                activeThumbColor: AppColors.deepTeal,
-                                onChanged: (value) =>
-                                    setState(() => _priorityQueue = value),
+                              Semantics(
+                                label: 'Enable Priority Queue',
+                                child: Switch(
+                                  value: _priorityQueue,
+                                  activeThumbColor: AppColors.deepTeal,
+                                  onChanged: (value) =>
+                                      setState(() => _priorityQueue = value),
+                                ),
                               ),
                             ],
                           ),
@@ -251,10 +379,39 @@ class _BookingSettingsScreenState extends State<BookingSettingsScreen> {
                     const SizedBox(height: 24),
                     SizedBox(
                       width: double.infinity,
-                      child: AppButton(
-                        label: 'Next',
-                        onPressed: () =>
-                            context.push(RouteNames.applicationSubmitted),
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () {
+                          if (!_isFormValid() && !_isLoading) {
+                            setState(() {
+                              _hasAttemptedSubmit = true;
+                            });
+                            _formKey.currentState?.validate();
+                          }
+                        },
+                        child: _isLoading
+                            ? const Center(
+                                child: CircularProgressIndicator(
+                                  color: AppColors.deepTeal,
+                                ),
+                              )
+                            : AppButton(
+                                label: 'Next',
+                                onPressed: _isFormValid() && !_isLoading
+                                    ? () async {
+                                        if (_formKey.currentState!.validate()) {
+                                          setState(() => _isLoading = true);
+                                          await Future.delayed(
+                                              const Duration(seconds: 2));
+                                          if (context.mounted) {
+                                            setState(() => _isLoading = false);
+                                            context.push(
+                                                RouteNames.applicationSubmitted);
+                                          }
+                                        }
+                                      }
+                                    : null,
+                              ),
                       ),
                     ),
                   ],
@@ -262,6 +419,8 @@ class _BookingSettingsScreenState extends State<BookingSettingsScreen> {
               ),
             ),
           ],
+        ),
+        ),
         ),
       ),
     );

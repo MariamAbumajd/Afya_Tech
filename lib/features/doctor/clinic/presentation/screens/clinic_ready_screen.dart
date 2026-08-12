@@ -5,8 +5,15 @@ import '../../../../../../core/theme/app_text_styles.dart';
 import '../../../../../../core/widgets/app_button.dart';
 import '../../../../../../routing/route_names.dart';
 
-class ClinicReadyScreen extends StatelessWidget {
+class ClinicReadyScreen extends StatefulWidget {
   const ClinicReadyScreen({super.key});
+
+  @override
+  State<ClinicReadyScreen> createState() => _ClinicReadyScreenState();
+}
+
+class _ClinicReadyScreenState extends State<ClinicReadyScreen> {
+  bool _isNavigating = false;
 
   @override
   Widget build(BuildContext context) {
@@ -121,7 +128,12 @@ class ClinicReadyScreen extends StatelessWidget {
                 width: double.infinity,
                 child: AppButton(
                   label: 'Go to Dashboard',
-                  onPressed: () => context.go(RouteNames.home),
+                  onPressed: () {
+                    if (!_isNavigating) {
+                      setState(() => _isNavigating = true);
+                      context.go(RouteNames.home);
+                    }
+                  },
                 ),
               ),
               const SizedBox(height: 20),

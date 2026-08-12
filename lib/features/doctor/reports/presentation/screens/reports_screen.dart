@@ -1,13 +1,38 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shimmer/shimmer.dart';
+import '../../../../../core/state/reports_state.dart';
 
 import '../../../../../core/constants/app_colors.dart';
 import '../../../../../core/theme/app_text_styles.dart';
 import '../../../../../routing/route_names.dart';
 
-class ReportsScreen extends StatelessWidget {
+class ReportsScreen extends StatefulWidget {
   const ReportsScreen({super.key});
+
+  @override
+  State<ReportsScreen> createState() => _ReportsScreenState();
+}
+
+class _ReportsScreenState extends State<ReportsScreen> {
+  final _reportsState = ReportsState();
+
+  @override
+  void initState() {
+    super.initState();
+    _reportsState.addListener(_onStateChanged);
+  }
+
+  @override
+  void dispose() {
+    _reportsState.removeListener(_onStateChanged);
+    super.dispose();
+  }
+
+  void _onStateChanged() {
+    if (mounted) setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -67,9 +92,7 @@ class ReportsScreen extends StatelessWidget {
                 ),
               ),
               Expanded(
-                child: TabBarView(
-                  children: [_revenueTab(), _patientsTab(), _appointmentsTab()],
-                ),
+                child: _buildBody(),
               ),
               _bottomNav(context),
             ],
@@ -79,8 +102,125 @@ class ReportsScreen extends StatelessWidget {
     );
   }
 
+  Widget _buildBody() {
+    return RefreshIndicator(
+      onRefresh: () => _reportsState.refreshReports(),
+      color: AppColors.deepTeal,
+      child: TabBarView(
+        children: [
+          _tabWrapper(
+            isEmpty: _reportsState.revenueData == null,
+            emptyMsg: 'No revenue data available.',
+            childBuilder: () => _revenueTab(),
+          ),
+          _tabWrapper(
+            isEmpty: _reportsState.patientsData == null,
+            emptyMsg: 'No patient data available.',
+            childBuilder: () => _patientsTab(),
+          ),
+          _tabWrapper(
+            isEmpty: _reportsState.appointmentsData == null,
+            emptyMsg: 'No appointment data available.',
+            childBuilder: () => _appointmentsTab(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _tabWrapper({
+    required bool isEmpty,
+    required String emptyMsg,
+    required Widget Function() childBuilder,
+  }) {
+    if (_reportsState.isLoading) {
+      return SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Shimmer.fromColors(
+            baseColor: Colors.grey[300]!,
+            highlightColor: Colors.grey[100]!,
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: Container(height: 120, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)))),
+                    const SizedBox(width: 14),
+                    Expanded(child: Container(height: 120, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)))),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(child: Container(height: 120, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)))),
+                    const SizedBox(width: 14),
+                    Expanded(child: Container(height: 120, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)))),
+                  ],
+                ),
+                const SizedBox(height: 24),
+                Container(height: 280, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18))),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (_reportsState.hasError) {
+      return LayoutBuilder(
+        builder: (context, constraints) => SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: Container(
+            height: constraints.maxHeight,
+            alignment: Alignment.center,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  'Unable to load reports.',
+                  style: AppTextStyles.subtitle.copyWith(color: const Color(0xFF6B7280)),
+                ),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.deepTeal,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  onPressed: () => _reportsState.refreshReports(),
+                  child: const Text('Try Again', style: TextStyle(fontWeight: FontWeight.w700)),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (isEmpty) {
+      return LayoutBuilder(
+        builder: (context, constraints) => SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          child: Container(
+            height: constraints.maxHeight,
+            alignment: Alignment.center,
+            child: Text(
+              emptyMsg,
+              style: AppTextStyles.subtitle.copyWith(color: const Color(0xFF6B7280)),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return childBuilder();
+  }
+
   Widget _revenueTab() {
+    final rev = _reportsState.revenueData!;
     return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(bottom: 12),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
@@ -91,12 +231,12 @@ class ReportsScreen extends StatelessWidget {
               children: [
                 Expanded(
                   child: _reportCard(
-                    title: '1,500',
+                    title: rev.todayRevenue,
                     subtitle: 'Today\'s Revenue',
                     unit: 'EGP',
                     icon: Icons.attach_money_rounded,
                     iconColor: const Color(0xFF0B7F8F),
-                    badge: '+20% from Yesterday',
+                    badge: rev.todayRevenueChange,
                     badgeBg: const Color(0xFF1C90C8),
                     badgeTextColor: Colors.white,
                     hasBadge: true,
@@ -105,12 +245,12 @@ class ReportsScreen extends StatelessWidget {
                 const SizedBox(width: 14),
                 Expanded(
                   child: _reportCard(
-                    title: '10.5 k',
+                    title: rev.weekRevenue,
                     subtitle: 'Week\'s Revenue',
                     unit: '',
                     icon: Icons.bar_chart_rounded,
                     iconColor: const Color(0xFF0B7F8F),
-                    badge: '3 Paid',
+                    badge: rev.paidAppointments,
                     badgeBg: const Color(0xFFE7F7EF),
                     badgeTextColor: const Color(0xFF19A06A),
                     hasBadge: true,
@@ -123,12 +263,12 @@ class ReportsScreen extends StatelessWidget {
               children: [
                 Expanded(
                   child: _reportCard(
-                    title: '158',
+                    title: rev.monthRevenue,
                     subtitle: 'Month\'s Revenue',
                     unit: '',
                     icon: Icons.receipt_long_rounded,
                     iconColor: const Color(0xFF0B7F8F),
-                    badge: 'July 2026',
+                    badge: rev.currentMonthName,
                     badgeBg: const Color(0xFFF4D2B8),
                     badgeTextColor: const Color(0xFF8B5A2B),
                     hasBadge: true,
@@ -137,7 +277,7 @@ class ReportsScreen extends StatelessWidget {
                 const SizedBox(width: 14),
                 Expanded(
                   child: _reportCard(
-                    title: '1,500',
+                    title: rev.todayAverage,
                     subtitle: 'Today\'s Average',
                     unit: '',
                     icon: Icons.bar_chart_rounded,
@@ -159,66 +299,7 @@ class ReportsScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            Container(
-              height: 280,
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: BarChart(
-                BarChartData(
-                  alignment: BarChartAlignment.spaceAround,
-                  maxY: 8,
-                  barTouchData: BarTouchData(enabled: false),
-                  titlesData: FlTitlesData(
-                    leftTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
-                    ),
-                    topTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
-                    ),
-                    rightTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
-                    ),
-                    bottomTitles: AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        reservedSize: 24,
-                        getTitlesWidget: (value, meta) {
-                          const labels = [
-                            'Sat',
-                            'Sun',
-                            'Mon',
-                            'Tue',
-                            'Wed',
-                            'Thu',
-                            'Fri',
-                          ];
-                          return Text(
-                            labels[value.toInt()],
-                            style: AppTextStyles.caption.copyWith(
-                              color: const Color(0xFF4B5563),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ),
-                  gridData: const FlGridData(show: false),
-                  borderData: FlBorderData(show: false),
-                  barGroups: [
-                    makeBarGroup(0, 5),
-                    makeBarGroup(1, 4),
-                    makeBarGroup(2, 6),
-                    makeBarGroup(3, 4.5),
-                    makeBarGroup(4, 5.5),
-                    makeBarGroup(5, 5.6),
-                    makeBarGroup(6, 3.2),
-                  ],
-                ),
-              ),
-            ),
+            _buildBarChart(rev.weeklyChartData, 280),
           ],
         ),
       ),
@@ -226,7 +307,9 @@ class ReportsScreen extends StatelessWidget {
   }
 
   Widget _patientsTab() {
+    final pat = _reportsState.patientsData!;
     return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(bottom: 12),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
@@ -237,12 +320,12 @@ class ReportsScreen extends StatelessWidget {
               children: [
                 Expanded(
                   child: _reportCard(
-                    title: '6',
+                    title: pat.todayPatients,
                     subtitle: 'Today\'s Patients',
                     unit: '',
                     icon: Icons.people_alt_rounded,
                     iconColor: const Color(0xFF0B7F8F),
-                    badge: '+2 from Yesterday',
+                    badge: pat.todayPatientsChange,
                     badgeBg: const Color(0xFF1C90C8),
                     badgeTextColor: Colors.white,
                     hasBadge: true,
@@ -269,7 +352,7 @@ class ReportsScreen extends StatelessWidget {
               children: [
                 Expanded(
                   child: _reportCard(
-                    title: '128',
+                    title: pat.totalPatients,
                     subtitle: 'Total Patients',
                     unit: '',
                     icon: Icons.people_rounded,
@@ -283,7 +366,7 @@ class ReportsScreen extends StatelessWidget {
                 const SizedBox(width: 14),
                 Expanded(
                   child: _reportCard(
-                    title: '14',
+                    title: pat.newPatients,
                     subtitle: 'New Patients',
                     unit: '',
                     icon: Icons.star_rounded,
@@ -305,66 +388,7 @@ class ReportsScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            Container(
-              height: 290,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: BarChart(
-                BarChartData(
-                  alignment: BarChartAlignment.spaceAround,
-                  maxY: 10,
-                  barTouchData: BarTouchData(enabled: false),
-                  titlesData: FlTitlesData(
-                    leftTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
-                    ),
-                    topTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
-                    ),
-                    rightTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
-                    ),
-                    bottomTitles: AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        reservedSize: 24,
-                        getTitlesWidget: (value, meta) {
-                          const labels = [
-                            'Sat',
-                            'Sun',
-                            'Mon',
-                            'Tue',
-                            'Wed',
-                            'Thu',
-                            'Fri',
-                          ];
-                          return Text(
-                            labels[value.toInt()],
-                            style: AppTextStyles.caption.copyWith(
-                              color: const Color(0xFF4B5563),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ),
-                  gridData: const FlGridData(show: false),
-                  borderData: FlBorderData(show: false),
-                  barGroups: [
-                    makeBarGroup(0, 4),
-                    makeBarGroup(1, 6),
-                    makeBarGroup(2, 5),
-                    makeBarGroup(3, 7),
-                    makeBarGroup(4, 3),
-                    makeBarGroup(5, 4.5),
-                    makeBarGroup(6, 2.8),
-                  ],
-                ),
-              ),
-            ),
+            _buildBarChart(pat.weeklyChartData, 290),
           ],
         ),
       ),
@@ -372,7 +396,9 @@ class ReportsScreen extends StatelessWidget {
   }
 
   Widget _appointmentsTab() {
+    final apt = _reportsState.appointmentsData!;
     return SingleChildScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.only(bottom: 12),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
@@ -383,7 +409,7 @@ class ReportsScreen extends StatelessWidget {
               children: [
                 Expanded(
                   child: _reportCard(
-                    title: '6',
+                    title: apt.todayAppointments,
                     subtitle: 'Today\'s Appointments',
                     unit: '',
                     icon: Icons.calendar_today_rounded,
@@ -397,7 +423,7 @@ class ReportsScreen extends StatelessWidget {
                 const SizedBox(width: 14),
                 Expanded(
                   child: _reportCard(
-                    title: '1',
+                    title: apt.completedAppointments,
                     subtitle: 'Completed',
                     unit: '',
                     icon: Icons.check_rounded,
@@ -415,7 +441,7 @@ class ReportsScreen extends StatelessWidget {
               children: [
                 Expanded(
                   child: _reportCard(
-                    title: '4',
+                    title: apt.waitingAppointments,
                     subtitle: 'Waiting',
                     unit: '',
                     icon: Icons.hourglass_top_rounded,
@@ -429,7 +455,7 @@ class ReportsScreen extends StatelessWidget {
                 const SizedBox(width: 14),
                 Expanded(
                   child: _reportCard(
-                    title: '1',
+                    title: apt.inConsultationAppointments,
                     subtitle: 'In Consultation',
                     unit: '',
                     icon: Icons.medical_services_rounded,
@@ -460,21 +486,45 @@ class ReportsScreen extends StatelessWidget {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  const SizedBox(height: 18),
-                  _distributionRow(
-                    'Completed',
-                    1,
-                    const Color(0xFF1D9F4B),
-                    0.75,
-                  ),
-                  const SizedBox(height: 16),
-                  _distributionRow('Waiting', 4, const Color(0xFFCC7A16), 0.85),
-                  const SizedBox(height: 16),
-                  _distributionRow(
-                    'In Consultation',
-                    1,
-                    const Color(0xFF2067DA),
-                    0.5,
+                  Builder(
+                    builder: (context) {
+                      final counts = [
+                        apt.completedCount,
+                        apt.waitingCount,
+                        apt.inConsultationCount,
+                      ];
+                      int maxCount = 0;
+                      for (final c in counts) {
+                        if (c > maxCount) maxCount = c;
+                      }
+                      
+                      final maxDivisor = maxCount > 0 ? maxCount : 1;
+
+                      return Column(
+                        children: [
+                          _distributionRow(
+                            'Completed',
+                            apt.completedCount,
+                            const Color(0xFF1D9F4B),
+                            apt.completedCount / maxDivisor,
+                          ),
+                          const SizedBox(height: 16),
+                          _distributionRow(
+                            'Waiting',
+                            apt.waitingCount,
+                            const Color(0xFFCC7A16),
+                            apt.waitingCount / maxDivisor,
+                          ),
+                          const SizedBox(height: 16),
+                          _distributionRow(
+                            'In Consultation',
+                            apt.inConsultationCount,
+                            const Color(0xFF2067DA),
+                            apt.inConsultationCount / maxDivisor,
+                          ),
+                        ],
+                      );
+                    },
                   ),
                 ],
               ),
@@ -599,8 +649,10 @@ class ReportsScreen extends StatelessWidget {
         Expanded(
           child: Row(
             children: [
-              Container(
-                width: 140 * widthRatio,
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 400),
+                curve: Curves.easeOutQuad,
+                width: widthRatio == 0 ? 4 : 110 * widthRatio,
                 height: 16,
                 decoration: BoxDecoration(
                   color: color,
@@ -608,10 +660,13 @@ class ReportsScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 14),
-              Text(
-                label,
-                style: AppTextStyles.subtitle.copyWith(
-                  color: const Color(0xFF4B5563),
+              Flexible(
+                child: Text(
+                  label,
+                  style: AppTextStyles.subtitle.copyWith(
+                    color: const Color(0xFF4B5563),
+                  ),
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
@@ -707,6 +762,63 @@ class ReportsScreen extends StatelessWidget {
               ),
             )
             .toList(),
+      ),
+    );
+  }
+
+  Widget _buildBarChart(List<ChartDataPoint> data, double height) {
+    double maxVal = 0.0;
+    for (final val in data) {
+      if (val.amount > maxVal) maxVal = val.amount;
+    }
+    final computedMaxY = maxVal > 0 ? maxVal * 1.2 : 10.0;
+
+    return Container(
+      height: height,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: BarChart(
+        BarChartData(
+          alignment: BarChartAlignment.spaceAround,
+          maxY: computedMaxY,
+          barTouchData: BarTouchData(enabled: false),
+          titlesData: FlTitlesData(
+            leftTitles: const AxisTitles(
+              sideTitles: SideTitles(showTitles: false),
+            ),
+            topTitles: const AxisTitles(
+              sideTitles: SideTitles(showTitles: false),
+            ),
+            rightTitles: const AxisTitles(
+              sideTitles: SideTitles(showTitles: false),
+            ),
+            bottomTitles: AxisTitles(
+              sideTitles: SideTitles(
+                showTitles: true,
+                reservedSize: 24,
+                getTitlesWidget: (value, meta) {
+                  final idx = value.toInt();
+                  final label = (idx >= 0 && idx < data.length) ? data[idx].day : '';
+                  return Text(
+                    label,
+                    style: AppTextStyles.caption.copyWith(
+                      color: const Color(0xFF4B5563),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+          gridData: const FlGridData(show: false),
+          borderData: FlBorderData(show: false),
+          barGroups: [
+            for (int i = 0; i < data.length; i++)
+              makeBarGroup(i, data[i].amount),
+          ],
+        ),
       ),
     );
   }

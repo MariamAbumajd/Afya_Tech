@@ -134,4 +134,42 @@ class Validators {
     }
     return null;
   }
+
+  static String? clinicName(String? value, BuildContext context) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Please enter a valid clinic name.';
+    }
+    value = value.trim();
+    if (!RegExp(r'^[\u0600-\u06FFa-zA-Z0-9\s.,!?-]+$').hasMatch(value)) {
+      return 'Please enter a valid clinic name.';
+    }
+    return null;
+  }
+
+  static String? consultationFee(String? value, BuildContext context) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Please enter a valid consultation fee.';
+    }
+    value = value.trim();
+    if (!RegExp(r'^\d+(\.\d+)?$').hasMatch(value)) {
+      return 'Please enter a valid consultation fee.';
+    }
+    final fee = double.tryParse(value);
+    if (fee == null || fee <= 0) {
+      return 'Please enter a valid consultation fee.';
+    }
+    return null;
+  }
+
+  static String? egyptianPhone(String? value, BuildContext context) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Please enter a valid Egyptian phone number.';
+    }
+    value = value.trim();
+    final phoneRegex = RegExp(r'^(010|011|012|015)[0-9]{8}$');
+    if (!phoneRegex.hasMatch(value)) {
+      return 'Please enter a valid Egyptian phone number.';
+    }
+    return null;
+  }
 }

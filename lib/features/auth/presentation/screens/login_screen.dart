@@ -118,7 +118,12 @@ class _LoginScreenState extends State<LoginScreen> {
       _isLoading = false;
     });
     
-    context.go(RouteNames.home);
+    // TODO: Replace this temporary routing when backend integration is added.
+    // The intended production flow will be:
+    // 02_login -> Backend authentication -> Backend returns account status
+    // -> if Pending -> 10_setup_process (RouteNames.applicationSubmitted)
+    // -> if Approved -> 11_setup_success (RouteNames.clinicReady)
+    context.go(RouteNames.clinicReady);
   }
 
   @override

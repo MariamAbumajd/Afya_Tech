@@ -88,7 +88,10 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: RouteNames.patientProfile,
-      builder: (context, state) => const PatientProfileScreen(),
+      builder: (context, state) {
+        final patientId = state.extra as String?;
+        return PatientProfileScreen(patientId: patientId);
+      },
     ),
     GoRoute(
       path: RouteNames.reports,

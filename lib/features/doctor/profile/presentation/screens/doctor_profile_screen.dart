@@ -1,13 +1,39 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:shimmer/shimmer.dart';
+import '../../../../../core/state/profile_state.dart';
 import '../../../../../core/constants/app_colors.dart';
 import '../../../../../core/theme/app_text_styles.dart';
 import '../../../../../core/widgets/app_logo.dart';
+import '../../../../../core/widgets/app_bottom_nav_bar.dart';
 import '../../../../../routing/route_names.dart';
 
-class DoctorProfileScreen extends StatelessWidget {
+class DoctorProfileScreen extends StatefulWidget {
   const DoctorProfileScreen({super.key});
+
+  @override
+  State<DoctorProfileScreen> createState() => _DoctorProfileScreenState();
+}
+
+class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
+  final ProfileState _profileState = ProfileState();
+
+  @override
+  void initState() {
+    super.initState();
+    _profileState.addListener(_onStateChanged);
+  }
+
+  @override
+  void dispose() {
+    _profileState.removeListener(_onStateChanged);
+    super.dispose();
+  }
+
+  void _onStateChanged() {
+    if (mounted) setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -35,7 +61,7 @@ class DoctorProfileScreen extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          'Dr. Ahmed Ali',
+                          _profileState.doctorProfile?.name ?? 'Loading...',
                           style: AppTextStyles.headline.copyWith(
                             color: Colors.white,
                             fontWeight: FontWeight.w700,
@@ -57,7 +83,122 @@ class DoctorProfileScreen extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
                 child: Column(
                   children: [
-                    Container(
+                    if (_profileState.isLoading)
+                      _buildLoadingState()
+                    else if (_profileState.hasError)
+                      _buildErrorState()
+                    else
+                      _buildProfileContent(),
+                  ],
+                ),
+              ),
+            ),
+            AppBottomNavBar(
+              currentIndex: 4,
+              items: const [
+                NavItemData(icon: Icons.home_rounded, label: 'Home'),
+                NavItemData(icon: Icons.calendar_month_rounded, label: 'Appointments'),
+                NavItemData(icon: Icons.people_alt_rounded, label: 'Patients'),
+                NavItemData(icon: Icons.bar_chart_rounded, label: 'Reports'),
+                NavItemData(icon: Icons.person_rounded, label: 'Profile'),
+              ],
+              onTap: (index) {
+                if (index == 4) return;
+                switch (index) {
+                  case 0:
+                    context.go(RouteNames.home);
+                    break;
+                  case 1:
+                    context.go(RouteNames.appointments);
+                    break;
+                  case 2:
+                    context.go(RouteNames.patientsList);
+                    break;
+                  case 3:
+                    context.go(RouteNames.reports);
+                    break;
+                }
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLoadingState() {
+    return Shimmer.fromColors(
+      baseColor: Colors.grey[300]!,
+      highlightColor: Colors.grey[100]!,
+      child: Column(
+        children: [
+          Container(
+            height: 100,
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Container(
+            height: 250,
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Container(
+            height: 200,
+            width: double.infinity,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildErrorState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 40),
+        child: Column(
+          children: [
+            const Icon(Icons.error_outline, size: 48, color: Colors.red),
+            const SizedBox(height: 16),
+            Text(
+              'Unable to load profile data.',
+              style: AppTextStyles.body.copyWith(color: Colors.grey[700]),
+            ),
+            const SizedBox(height: 16),
+            ElevatedButton(
+              onPressed: () {
+                _profileState.refreshProfile();
+              },
+              child: const Text('Try Again'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildProfileContent() {
+    final doc = _profileState.doctorProfile;
+    final clinic = _profileState.clinicInfo;
+
+    if (doc == null || clinic == null) {
+      return const SizedBox();
+    }
+
+    return Column(
+      children: [
+        Container(
                       width: double.infinity,
                       padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
                       decoration: BoxDecoration(
@@ -85,7 +226,7 @@ class DoctorProfileScreen extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Dr. Ahmed Ali',
+                                  doc.name,
                                   style: AppTextStyles.title.copyWith(
                                     color: const Color(0xFF1F2937),
                                     fontWeight: FontWeight.w700,
@@ -93,7 +234,7 @@ class DoctorProfileScreen extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 3),
                                 Text(
-                                  'Clinic Doctor • 8 years of Experience',
+                                  '${doc.title} • ${doc.yearsOfExperience} years of Experience',
                                   style: AppTextStyles.body.copyWith(
                                     color: const Color(0xFF5B6472),
                                   ),
@@ -126,25 +267,39 @@ class DoctorProfileScreen extends StatelessWidget {
                           InfoRow(
                             icon: Icons.home_rounded,
                             label: 'Clinic Name',
-                            value: 'Dr. Ahmed\'s Clinic - Nasr City',
+                            value: clinic.name,
                           ),
                           const SizedBox(height: 10),
                           InfoRow(
                             icon: Icons.location_on_rounded,
                             label: 'Address',
-                            value: 'Naser City, Cairo',
+                            value: clinic.address,
                           ),
                           const SizedBox(height: 10),
                           InfoRow(
                             icon: Icons.phone_rounded,
                             label: 'Phone',
-                            value: '01100230990',
+                            value: clinic.phone,
                           ),
                           const SizedBox(height: 10),
                           InfoRow(
                             icon: Icons.attach_money_rounded,
                             label: 'Consultation Fee',
-                            value: '200 EGP',
+                            value: clinic.consultationFee,
+                          ),
+                          const SizedBox(height: 10),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: () => _showEditClinicDialog(context, clinic),
+                              child: Text(
+                                'Edit Clinic Information',
+                                style: AppTextStyles.body.copyWith(
+                                  color: AppColors.deepTeal,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -168,14 +323,19 @@ class DoctorProfileScreen extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 12),
-                          WorkHourRow('Saturday', '9:00 AM - 2:00 PM'),
-                          WorkHourRow('Sunday', '9:00 AM - 2:00 PM'),
-                          WorkHourRow('Monday', '9:00 AM - 2:00 PM'),
+                          ..._profileState.workingHours.map((wh) {
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 6),
+                              child: WorkHourRow(wh.day, wh.timeRange),
+                            );
+                          }),
                           const SizedBox(height: 10),
                           Align(
                             alignment: Alignment.centerRight,
                             child: TextButton(
-                              onPressed: () {},
+                              onPressed: () {
+                                context.push(RouteNames.clinicWorkingHours);
+                              },
                               child: Text(
                                 'Edit Working Hours',
                                 style: AppTextStyles.body.copyWith(
@@ -207,30 +367,34 @@ class DoctorProfileScreen extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: 12),
-                          CheckboxListTile(
-                            value: true,
-                            onChanged: (_) {},
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(
-                              'Cash',
-                              style: AppTextStyles.body.copyWith(
-                                color: const Color(0xFF1F2937),
+                          ..._profileState.paymentMethods.map((pm) {
+                            return CheckboxListTile(
+                              value: pm.isEnabled,
+                              onChanged: (value) {
+                                if (value == null) return;
+                                
+                                final activeMethods = _profileState.paymentMethods.where((p) => p.isEnabled).length;
+                                if (!value && activeMethods == 1) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text('At least one payment method must be selected.'),
+                                    ),
+                                  );
+                                  return;
+                                }
+
+                                _profileState.updatePaymentMethod(pm.name, value);
+                              },
+                              contentPadding: EdgeInsets.zero,
+                              title: Text(
+                                pm.name,
+                                style: AppTextStyles.body.copyWith(
+                                  color: const Color(0xFF1F2937),
+                                ),
                               ),
-                            ),
-                            activeColor: AppColors.deepTeal,
-                          ),
-                          CheckboxListTile(
-                            value: false,
-                            onChanged: (_) {},
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(
-                              'Electronic Payment',
-                              style: AppTextStyles.body.copyWith(
-                                color: const Color(0xFF1F2937),
-                              ),
-                            ),
-                            activeColor: AppColors.deepTeal,
-                          ),
+                              activeColor: AppColors.deepTeal,
+                            );
+                          }),
                         ],
                       ),
                     ),
@@ -249,21 +413,33 @@ class DoctorProfileScreen extends StatelessWidget {
                             icon: Icons.language_rounded,
                             label: 'Language',
                             trailing: 'EN',
+                            onTap: () {
+                              // Language toggle logic or navigation
+                            },
                           ),
                           SettingItem(
                             icon: Icons.notifications_none_rounded,
                             label: 'Notifications',
                             trailing: '',
+                            onTap: () {
+                              // Navigate to notifications route if available
+                            },
                           ),
                           SettingItem(
                             icon: Icons.lock_outline_rounded,
                             label: 'Change Password',
                             trailing: '',
+                            onTap: () {
+                              // Navigate to change password route if available
+                            },
                           ),
                           SettingItem(
                             icon: Icons.help_outline_rounded,
                             label: 'Help & Support',
                             trailing: '',
+                            onTap: () {
+                              // Navigate to support route if available
+                            },
                           ),
                         ],
                       ),
@@ -272,7 +448,7 @@ class DoctorProfileScreen extends StatelessWidget {
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton(
-                        onPressed: () => context.go(RouteNames.login),
+                        onPressed: () => _showLogoutConfirmation(context),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFFEE6A83),
                           foregroundColor: Colors.white,
@@ -289,57 +465,134 @@ class DoctorProfileScreen extends StatelessWidget {
                       ),
                     ),
                   ],
-                ),
-              ),
-            ),
-            Container(
-              width: double.infinity,
-              color: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              child: Row(
-                children: const [
-                  Expanded(
-                    child: _BottomItem(
-                      icon: Icons.home_rounded,
-                      label: 'Home',
-                      route: RouteNames.home,
-                    ),
+    );
+  }
+
+  void _showEditClinicDialog(BuildContext context, ClinicInfo clinic) {
+    final nameController = TextEditingController(text: clinic.name);
+    final addressController = TextEditingController(text: clinic.address);
+    final phoneController = TextEditingController(text: clinic.phone);
+    final feeController = TextEditingController(text: clinic.consultationFee.replaceAll(RegExp(r'[^0-9.]'), ''));
+    final formKey = GlobalKey<FormState>();
+
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          backgroundColor: Colors.white,
+          title: Text(
+            'Edit Clinic Information',
+            style: AppTextStyles.title.copyWith(fontWeight: FontWeight.w700),
+          ),
+          content: SingleChildScrollView(
+            child: Form(
+              key: formKey,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    controller: nameController,
+                    decoration: const InputDecoration(labelText: 'Clinic Name', border: OutlineInputBorder()),
+                    validator: (val) {
+                      if (val == null || val.trim().isEmpty) return 'Cannot be empty';
+                      if (!RegExp(r'^[\u0600-\u06FFa-zA-Z0-9\s.,!?-]+$').hasMatch(val.trim())) return 'Invalid name format';
+                      return null;
+                    },
                   ),
-                  Expanded(
-                    child: _BottomItem(
-                      icon: Icons.calendar_month_rounded,
-                      label: 'Appointments',
-                      route: RouteNames.appointments,
-                    ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: addressController,
+                    decoration: const InputDecoration(labelText: 'Address', border: OutlineInputBorder()),
+                    validator: (val) {
+                      if (val == null || val.trim().isEmpty) return 'Cannot be empty';
+                      return null;
+                    },
                   ),
-                  Expanded(
-                    child: _BottomItem(
-                      icon: Icons.people_alt_rounded,
-                      label: 'Patients',
-                      route: RouteNames.patientsList,
-                    ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: phoneController,
+                    decoration: const InputDecoration(labelText: 'Phone', border: OutlineInputBorder()),
+                    validator: (val) {
+                      if (val == null || val.trim().isEmpty) return 'Cannot be empty';
+                      if (!RegExp(r'^(010|011|012|015)[0-9]{8}$').hasMatch(val.trim())) return 'Invalid phone number';
+                      return null;
+                    },
                   ),
-                  Expanded(
-                    child: _BottomItem(
-                      icon: Icons.bar_chart_rounded,
-                      label: 'Reports',
-                      route: RouteNames.reports,
-                    ),
-                  ),
-                  Expanded(
-                    child: _BottomItem(
-                      icon: Icons.person_rounded,
-                      label: 'Profile',
-                      active: true,
-                      route: RouteNames.doctorProfile,
-                    ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: feeController,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Consultation Fee', border: OutlineInputBorder()),
+                    validator: (val) {
+                      if (val == null || val.trim().isEmpty) return 'Cannot be empty';
+                      final fee = double.tryParse(val.trim());
+                      if (fee == null || fee <= 0) return 'Invalid fee amount';
+                      return null;
+                    },
                   ),
                 ],
               ),
             ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                if (formKey.currentState!.validate()) {
+                  _profileState.updateClinicInfo(
+                    nameController.text.trim(),
+                    addressController.text.trim(),
+                    phoneController.text.trim(),
+                    '${feeController.text.trim()} EGP',
+                  );
+                  Navigator.pop(context);
+                }
+              },
+              child: const Text('Save'),
+            ),
           ],
-        ),
-      ),
+        );
+      },
+    );
+  }
+
+  void _showLogoutConfirmation(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          backgroundColor: Colors.white,
+          title: Text(
+            'Log Out',
+            style: AppTextStyles.title.copyWith(fontWeight: FontWeight.w700),
+          ),
+          content: Text(
+            'Are you sure you want to log out?',
+            style: AppTextStyles.body,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pop(context); // close dialog
+                // GoRouter's go() replaces the navigation stack
+                context.go(RouteNames.login);
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFEE6A83),
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Log Out'),
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -424,17 +677,21 @@ class SettingItem extends StatelessWidget {
   final IconData icon;
   final String label;
   final String trailing;
+  final VoidCallback? onTap;
 
   const SettingItem({
     super.key,
     required this.icon,
     required this.label,
     required this.trailing,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return InkWell(
+      onTap: onTap,
+      child: Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(
         children: [
@@ -461,51 +718,7 @@ class SettingItem extends StatelessWidget {
             const Icon(Icons.chevron_right, color: AppColors.deepTeal),
         ],
       ),
-    );
-  }
-}
-
-class _BottomItem extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final bool active;
-  final String route;
-
-  const _BottomItem({
-    required this.icon,
-    required this.label,
-    this.active = false,
-    required this.route,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () {
-        if (!active) {
-          context.go(route);
-        }
-      },
-      behavior: HitTestBehavior.opaque,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            icon,
-            color: active ? AppColors.deepTeal : const Color(0xFF7A8A98),
-            size: 28,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            style: AppTextStyles.caption.copyWith(
-              color: active ? AppColors.deepTeal : const Color(0xFF7A8A98),
-              fontWeight: active ? FontWeight.w700 : FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
+    ),
     );
   }
 }
